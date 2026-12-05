@@ -153,7 +153,7 @@ function embedUrl(u){
   if((m=u.match(/^https?:\/\/(?:(?:www|m)\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i)))return 'https://www.youtube-nocookie.com/embed/'+m[1];
   return null;
 }
-const canPlay=u=>false;
+const canPlay=u=>!!u&&okUrl(u)&&(!!embedUrl(u)||isFile(u)||isHls(u));
 function loadHls(cb){
   if(window.Hls){cb(window.Hls);return;}
   const s=document.createElement('script');
