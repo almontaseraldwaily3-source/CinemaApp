@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0d0d10">
+<link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23F59E0B'/%3E%3Cg transform='translate(6 6) scale(1.5)' fill='none' stroke='%231a1204' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4m0 2a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z'/%3E%3Cpath d='M8 4v16M16 4v16M4 8h4M4 16h4M4 12h16M16 8h4M16 16h4'/%3E%3C/g%3E%3C/svg%3E">
 <title>مكتبتي</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/dist/tabler-icons.min.css">
@@ -23,8 +24,8 @@ button{font:inherit;cursor:pointer;color:inherit;border-radius:8px;border:1px so
 <div class="app" dir="rtl">
   <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 14px 10px;">
     <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-      <div style="width:38px;height:38px;flex:none;border-radius:10px;background:#F59E0B;display:flex;align-items:center;justify-content:center;"><i class="ti ti-movie" style="font-size:22px;color:#1a1204;"></i></div>
-      <span id="siteName" style="font-size:18px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">مكتبتي</span>
+      <img src="logo.png" alt="الشعار" style="height:48px;width:auto;max-width:220px;object-fit:contain;">
+      <span id="siteName" style="display:none;">مكتبتي</span>
     </div>
     <div style="display:flex;gap:8px;flex:none;">
       <button id="btnAdd" aria-label="إضافة" style="width:38px;padding:0;background:#F59E0B;border:none;color:#1a1204;"><i class="ti ti-plus" style="font-size:20px;"></i></button>
@@ -67,6 +68,7 @@ button{font:inherit;cursor:pointer;color:inherit;border-radius:8px;border:1px so
       </div>
       <textarea id="story" placeholder="قصة الفيلم (اختياري)" style="width:100%;margin-top:8px;"></textarea>
       <input id="poster" type="url" dir="ltr" placeholder="رابط صورة الملصق (اختياري)" style="width:100%;margin-top:8px;">
+      <input id="banner" type="url" dir="ltr" placeholder="رابط صورة الشريط (اختياري)" style="width:100%;margin-top:8px;">
       <input id="video" type="url" dir="ltr" placeholder="رابط التشغيل: mp4 أو m3u8 أو Vimeo (اختياري)" style="width:100%;margin-top:8px;">
       <div id="epsHost" style="margin-top:8px;"></div>
       <input id="ext" type="url" dir="ltr" placeholder="رابط صفحة خارجية، مثل IMDb (اختياري)" style="width:100%;margin-top:8px;">
@@ -78,6 +80,7 @@ button{font:inherit;cursor:pointer;color:inherit;border-radius:8px;border:1px so
       <p id="err" style="font-size:13px;color:#F09595;margin:6px 0 0;min-height:18px;"></p>
     </div>
 
+    <div id="heroSlider"></div>
     <div id="chips" style="display:flex;gap:8px;overflow-x:auto;padding:2px 14px 12px;"></div>
 
     <div style="display:flex;align-items:baseline;gap:8px;padding:0 14px 10px;">
@@ -139,7 +142,7 @@ async function run(p){try{await p;return true;}catch(e){window.alert('تعذّر
 
 /* ===== الروابط والمشغّل ===== */
 const okUrl=u=>/^https?:\/\//i.test(u);
-const isFile=u=>/\.(mp4|webm|ogg|mov|m4v)(\?.*)?(#.*)?$/i.test(u);
+const isFile=u=>/\.(mp4|webm|ogg|ogv|oga|mov|m4v|mkv|avi|wmv|flv|ts|3gp|mpg|mpeg|mp3|m4a|aac|wav)(\?.*)?(#.*)?$/i.test(u);
 const isHls=u=>/\.m3u8(\?.*)?(#.*)?$/i.test(u);
 function embedUrl(u){
   let m;
@@ -147,9 +150,10 @@ function embedUrl(u){
   if((m=u.match(/^https?:\/\/(?:www\.)?dailymotion\.com\/video\/([A-Za-z0-9]+)/i)))return 'https://www.dailymotion.com/embed/video/'+m[1];
   if((m=u.match(/^https?:\/\/dai\.ly\/([A-Za-z0-9]+)/i)))return 'https://www.dailymotion.com/embed/video/'+m[1];
   if((m=u.match(/^https?:\/\/(?:www\.)?archive\.org\/(?:details|embed)\/([A-Za-z0-9._-]+)/i)))return 'https://archive.org/embed/'+m[1];
+  if((m=u.match(/^https?:\/\/(?:(?:www|m)\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i)))return 'https://www.youtube-nocookie.com/embed/'+m[1];
   return null;
 }
-const canPlay=u=>!!u&&okUrl(u)&&(!!embedUrl(u)||isFile(u)||isHls(u));
+const canPlay=u=>false;
 function loadHls(cb){
   if(window.Hls){cb(window.Hls);return;}
   const s=document.createElement('script');
@@ -195,7 +199,7 @@ function paintPoster(el,m,letterSize,fit){
     el.appendChild(rt);
   }
 }
-function showPoster(m){const h=$('hero');if(h)paintPoster(h,m,84,'contain');}
+function showPoster(m){const h=$('hero');if(h)paintPoster(h,m,84,'cover');}
 
 function nextEp(){
   const m=cur();
@@ -214,7 +218,7 @@ function startPlayer(m,url){
     f.src=e;
     f.setAttribute('allow','autoplay; fullscreen; picture-in-picture');
     f.setAttribute('allowfullscreen','');
-    f.setAttribute('referrerpolicy','no-referrer');
+    f.setAttribute('referrerpolicy','strict-origin-when-cross-origin');
     f.style.cssText='width:100%;height:100%;border:0;';
     box.appendChild(f);
   }else if(isHls(u)){
@@ -367,6 +371,7 @@ function buildEdit(m,box){
   const eK=sel([['movie','فيلم'],['series','مسلسل']],m.k||'movie');
   const eR=sel([['0','بدون تقييم'],['1','1 من 5'],['2','2 من 5'],['3','3 من 5'],['4','4 من 5'],['5','5 من 5']],String(m.r||0));
   const eP=inp('url',m.p,'رابط صورة الملصق','ltr');
+  const eB=inp('url',m.b,'رابط صورة الشريط','ltr');
   const eV=inp('url',m.v,'رابط التشغيل','ltr');
   const eU=inp('url',m.u,'صفحة خارجية','ltr');
   const eS=document.createElement('textarea');
@@ -374,7 +379,7 @@ function buildEdit(m,box){
   const eE=epsBlock((Array.isArray(m.eps)?m.eps:[]).join('\n'));
   const er=document.createElement('p');
   er.style.cssText='font-size:13px;color:#F09595;margin:0 0 8px;min-height:18px;';
-  [['الاسم',eT],['السنة',eY],['النوع',eG],['الفئة',eK],['تقييم الموقع',eR],['صورة الملصق',eP],['رابط التشغيل',eV],['صفحة خارجية',eU],['القصة',eS],['الحلقات',eE.el]].forEach(p=>{f.appendChild(lbl(p[0]));f.appendChild(p[1]);});
+  [['الاسم',eT],['السنة',eY],['النوع',eG],['الفئة',eK],['تقييم الموقع',eR],['صورة الملصق',eP],['صورة الشريط',eB],['رابط التشغيل',eV],['صفحة خارجية',eU],['القصة',eS],['الحلقات',eE.el]].forEach(p=>{f.appendChild(lbl(p[0]));f.appendChild(p[1]);});
   f.appendChild(er);
   const row=document.createElement('div');
   row.style.cssText='display:flex;gap:8px;';
@@ -389,7 +394,7 @@ function buildEdit(m,box){
     const eps=parseEps(eE.ta.value);
     if(eps.some(x=>!okUrl(x))){er.textContent='كل رابط حلقة يجب أن يبدأ بـ https://';return;}
     const y=parseInt(eY.value,10);
-    const data={t:t,y:isNaN(y)?0:y,g:eG.value,k:eK.value,r:parseInt(eR.value,10)||0,p:p,v:v,u:u,s:eS.value.trim(),eps:eps};
+    const data={t:t,y:isNaN(y)?0:y,g:eG.value,k:eK.value,r:parseInt(eR.value,10)||0,p:p,b:eB.value.trim(),v:v,u:u,s:eS.value.trim(),eps:eps};
     sv.disabled=true;
     if(await run(updateDoc(doc(db,'movies',m.id),data))){
       if(playing){destroyHls();playing=false;curEp=-1;}
@@ -606,7 +611,7 @@ function render(){
     const p=document.createElement('div');
     p.style.cssText='position:relative;aspect-ratio:2/3;display:flex;align-items:center;justify-content:center;';
     paintPoster(p,m,56,'cover');
-    if(canPlay(m.v)||(Array.isArray(m.eps)&&m.eps.length)){
+    if(false){
       const pi=document.createElement('span');
       pi.innerHTML='<i class="ti ti-player-play" style="font-size:22px;color:#1a1204;"></i>';
       pi.style.cssText='position:absolute;bottom:10px;left:50%;transform:translateX(-50%);width:44px;height:44px;border-radius:50%;background:#F59E0B;display:flex;align-items:center;justify-content:center;';
@@ -643,22 +648,83 @@ function render(){
   else if(!loaded)msg='جارٍ التحميل…';
   else if(movies.length)msg='لا توجد نتائج مطابقة';
   $('empty').textContent=msg;
+  drawSlider();
+}
+
+/* ===== الشريط المتحرك لآخر الأفلام ===== */
+let sliderIdx=0, sliderTimer=null, sliderKey='';
+function moveSlider(){
+  const t=$('sliderTrack'), dots=$('sliderDots');
+  if(!t)return;
+  const n=t.children.length||1;
+  t.style.transform='translateX('+(-sliderIdx*100/n)+'%)';
+  if(dots)Array.from(dots.children).forEach((d,i)=>{d.style.background=i===sliderIdx?'#F59E0B':'#5F5E5A';});
+}
+function drawSlider(){
+  const host=$('heroSlider');
+  if(!host)return;
+  const items=movies.filter(m=>m.b&&okUrl(m.b)).slice(0,5);
+  const key=items.map(m=>m.id+m.b).join('|');
+  if(!items.length){host.innerHTML='';sliderKey='';return;}
+  if(key!==sliderKey){
+    sliderKey=key;
+    sliderIdx=0;
+    host.innerHTML='';
+    host.dir='ltr';
+    const n=items.length;
+    const vp=document.createElement('div');
+    vp.style.cssText='overflow:hidden;border-radius:14px;margin:0 14px 10px;';
+    const track=document.createElement('div');
+    track.id='sliderTrack';
+    track.style.cssText='display:flex;width:'+(n*100)+'%;transition:transform .6s ease;';
+    items.forEach(m=>{
+      const s=document.createElement('div');
+      s.style.cssText='flex:0 0 '+(100/n)+'%;position:relative;aspect-ratio:16/9;cursor:pointer;';
+      s.onclick=()=>openDetail(m.id);
+      const img=document.createElement('img');
+      img.src=m.b;
+      img.alt='';
+      img.referrerPolicy='no-referrer';
+      img.style.cssText='width:100%;height:100%;object-fit:cover;display:block;';
+      img.onerror=()=>img.remove();
+      s.appendChild(img);
+      track.appendChild(s);
+    });
+    vp.appendChild(track);
+    host.appendChild(vp);
+    const dots=document.createElement('div');
+    dots.id='sliderDots';
+    dots.style.cssText='display:flex;justify-content:center;gap:6px;margin:0 0 12px;';
+    items.forEach(()=>{const d=document.createElement('span');d.style.cssText='width:8px;height:8px;border-radius:50%;';dots.appendChild(d);});
+    host.appendChild(dots);
+    moveSlider();
+  }
+  if(!sliderTimer){
+    sliderTimer=setInterval(()=>{
+      const t=$('sliderTrack');
+      if(!t)return;
+      const n=t.children.length;
+      if(!n)return;
+      sliderIdx=(sliderIdx+1)%n;
+      moveSlider();
+    },4000);
+  }
 }
 
 /* ===== الإضافة ===== */
 async function addItem(){
   const t=$('title').value.trim();
   if(!t){$('err').textContent='اكتب الاسم أولاً';return;}
-  const p=$('poster').value.trim(),v=$('video').value.trim(),e=$('ext').value.trim();
+  const p=$('poster').value.trim(),v=$('video').value.trim(),e=$('ext').value.trim(),bn=$('banner').value.trim();
   if((p&&!okUrl(p))||(v&&!okUrl(v))||(e&&!okUrl(e))){$('err').textContent='الروابط يجب أن تبدأ بـ https://';return;}
   const eps=parseEps(addEps.ta.value);
   if(eps.some(x=>!okUrl(x))){$('err').textContent='كل رابط حلقة يجب أن يبدأ بـ https://';return;}
   const y=parseInt($('year').value,10);
   $('save').disabled=true;
-  const ok=await run(addDoc(collection(db,'movies'),{t:t,y:isNaN(y)?0:y,g:$('genre').value,k:newType,r:newRating,p:p,v:v,u:e,s:$('story').value.trim(),eps:eps,createdAt:serverTimestamp()}));
+  const ok=await run(addDoc(collection(db,'movies'),{t:t,y:isNaN(y)?0:y,g:$('genre').value,k:newType,r:newRating,p:p,b:bn,v:v,u:e,s:$('story').value.trim(),eps:eps,createdAt:serverTimestamp()}));
   $('save').disabled=false;
   if(ok){
-    ['title','year','story','poster','video','ext'].forEach(id=>{$(id).value='';});
+    ['title','year','story','poster','banner','video','ext'].forEach(id=>{$(id).value='';});
     newRating=0;$('err').textContent='';drawStars();addEps.reset();
   }
 }
